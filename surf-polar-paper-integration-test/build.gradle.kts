@@ -66,6 +66,11 @@ val nexoJar: File? = (System.getenv("NEXO_JAR") ?: findProperty("nexoJar") as St
 evaluationDependsOn(":surf-polar-paper-runtime:surf-polar-paper-runtime-paper")
 val runtimeShadowJar = project(":surf-polar-paper-runtime:surf-polar-paper-runtime-paper").tasks.named("shadowJar")
 
+// surf-core-paper is required by the runtime plugin; the real one needs Redis, RabbitMQ and the surf-core microservice,
+// so the server gets a stub that provides the API services the runtime plugin uses
+evaluationDependsOn(":surf-polar-paper-integration-surf-core-stub")
+val surfCoreStubShadowJar = project(":surf-polar-paper-integration-surf-core-stub").tasks.named("shadowJar")
+
 val prepareIntegrationServer by tasks.registering(Sync::class) {
     group = "verification"
     description = "Lays out the server directory with its configuration"
@@ -83,7 +88,7 @@ fun RunServer.configureIntegrationServer() {
     build(pinnedPaperBuild)
     runDirectory.set(serverDirectory)
 
-    pluginJars.from(tasks.named("jar"), runtimeShadowJar, serverPlugins)
+    pluginJars.from(tasks.named("jar"), runtimeShadowJar, surfCoreStubShadowJar, serverPlugins)
     nexoJar?.let { pluginJars.from(it) }
 
     downloadPlugins {
@@ -108,7 +113,7 @@ fun RunServer.configureIntegrationServer() {
 
 val runIntegrationServer by tasks.registering(RunServer::class) {
     description = "Starts a real Paper server with the test plugin and waits until it stops"
-    dependsOn(prepareIntegrationServer, tasks.named("jar"), runtimeShadowJar)
+    dependsOn(prepareIntegrationServer, tasks.named("jar"), runtimeShadowJar, surfCoreStubShadowJar)
     configureIntegrationServer()
 }
 

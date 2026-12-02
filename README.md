@@ -298,7 +298,9 @@ Requires Java 25. The microservice tests start PostgreSQL and Valkey with Testco
 ```
 
 The task builds the plugin jars, lays out `surf-polar-paper-integration-test/build/integration-server` (disk storage,
-world locking off, `SURF_POLAR_PAPER_SERVER_NAME=integration-test`, no surf-core-paper), downloads the pinned releases
+world locking off, `SURF_POLAR_PAPER_SERVER_NAME=integration-test`, and instead of the real surf-core-paper, which needs Redis, RabbitMQ and
+the surf-core microservice, the stub plugin `surf-polar-paper-integration-surf-core-stub` that provides the server name
+and the translation service), downloads the pinned releases
 of polarpaper, CommandAPI, LuckPerms, packetevents and CraftEngine and the surf-api-paper-server jar, and starts the
 server without a console. The scenarios run after startup and write `results.json` in
 `plugins/surf-polar-paper-integration-test/`. The server then stops with a modified world still loaded, and a second
