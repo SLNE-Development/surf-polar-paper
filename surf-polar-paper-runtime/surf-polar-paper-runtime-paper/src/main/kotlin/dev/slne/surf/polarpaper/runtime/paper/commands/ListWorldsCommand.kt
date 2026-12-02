@@ -1,14 +1,12 @@
 package dev.slne.surf.polarpaper.runtime.paper.commands
 
 import com.github.benmanes.caffeine.cache.Caffeine
-import dev.jorel.commandapi.CommandAPI
 import dev.jorel.commandapi.CommandAPICommand
 import dev.jorel.commandapi.kotlindsl.booleanArgument
 import dev.jorel.commandapi.kotlindsl.getValue
 import dev.jorel.commandapi.kotlindsl.stringArgument
 import dev.jorel.commandapi.kotlindsl.subcommand
 import dev.slne.surf.api.core.messages.adventure.buildText
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.core.messages.pagination.Pagination
 import dev.slne.surf.api.paper.command.executors.playerExecutorSuspend
 import dev.slne.surf.polarpaper.api.world.WorldInfo
@@ -16,14 +14,19 @@ import dev.slne.surf.polarpaper.core.client.ApiInstances
 import dev.slne.surf.polarpaper.core.client.SurfPolarPaperApiImpl
 import dev.slne.surf.polarpaper.core.client.SurfPolarPaperInstance
 import dev.slne.surf.polarpaper.core.client.storage.StorageProvider
+import net.kyori.adventure.audience.Audience
+import net.kyori.adventure.text.event.ClickEvent
 import org.bukkit.entity.Player
+
+/** One pagination per language and game mode, as its title and join buttons are in the language of the reader. */
+private data class PaginationKey(val language: String, val gameModeIdentifier: String)
 
 private val paginationCache = Caffeine.newBuilder()
     .maximumSize(1000)
-    .build<String, Pagination<WorldInfo>> { gameModeIdentifier ->
+    .build<PaginationKey, Pagination<WorldInfo>> { (language, gameModeIdentifier) ->
         Pagination {
             title {
-                info("Worlds List - $gameModeIdentifier")
+                append(WorldTexts.translate(language, "polar-paper.world.list.title", "mode" to gameModeIdentifier))
             }
 
             resultsPerPage = 5
@@ -32,10 +35,10 @@ private val paginationCache = Caffeine.newBuilder()
                     append(world)
                     appendSpace()
 
-                    append {
-                        variableValue("[JOIN]")
-                        clickRunsCommand(joinCommandFor(world))
-                    }
+                    append(
+                        WorldTexts.translate(language, "polar-paper.world.list.join-button")
+                            .clickEvent(ClickEvent.runCommand(joinCommandFor(world)))
+                    )
                 })
             }
         }
@@ -62,6 +65,7 @@ fun CommandAPICommand.listWorldsCommand() = subcommand("list") {
  * the loaded worlds of every instance, or from the server's storage, which all instances share.
  */
 internal suspend fun worldsToList(
+    audience: Audience,
     gameModeIdentifier: String,
     showLoadedOnly: Boolean?,
     instances: List<SurfPolarPaperApiImpl> = ApiInstances.all,
@@ -80,7 +84,7 @@ internal suspend fun worldsToList(
             .map { it.info() }
     }
 
-    val provider = storage() ?: throw CommandAPI.failWithString("The world storage is not connected.")
+    val provider = storage() ?: throw WorldTexts.fail(audience, "polar-paper.world.list.storage-not-connected")
     return provider.listWorlds(gameModeIdentifier)
 }
 
@@ -89,10 +93,8 @@ internal suspend fun listWorlds(
     gameModeIdentifier: String,
     showLoadedOnly: Boolean?
 ) {
-    val worlds = worldsToList(gameModeIdentifier, showLoadedOnly)
-    val pagination = paginationCache.get(gameModeIdentifier)
+    val worlds = worldsToList(player, gameModeIdentifier, showLoadedOnly)
+    val pagination = paginationCache.get(PaginationKey(WorldTexts.language(player), gameModeIdentifier))
 
-    player.sendText {
-        append(pagination.renderComponent(worlds))
-    }
+    player.sendMessage(pagination.renderComponent(worlds))
 }

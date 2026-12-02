@@ -196,8 +196,9 @@ Download `surf-polar-paper-runtime-paper-<version>-all.jar` from the
 
 - [polarpaper](https://github.com/MinehubMC/polarpaper)
 - surf-api-paper-server
-- [surf-core-paper](https://github.com/SLNE-Development/surf-core/releases), optional: world locks are held under its
-  server name (see below for the fallback without it)
+- [surf-core-paper](https://github.com/SLNE-Development/surf-core/releases) 3.0.2 or newer, required: it renders the
+  texts of the `/sworld` commands in each player's language (namespace `polar-paper`), and world locks are held under
+  its server name
 - [CommandAPI](https://commandapi.jorel.dev)
 - [surf-rabbitmq-paper](https://github.com/SLNE-Development/surf-rabbitmq/releases), needed for database storage and
   world locking
@@ -206,8 +207,7 @@ Download `surf-polar-paper-runtime-paper-<version>-all.jar` from the
 
 The server name that world locks are held under is resolved in this order:
 
-1. `SurfCoreApi.getCurrentServerName()`, when the surf-core-paper plugin is installed (the plugin is a soft dependency
-   and none of its classes are loaded without it)
+1. `SurfCoreApi.getCurrentServerName()`, when the surf-core-paper plugin is installed
 2. the environment variable `SURF_POLAR_PAPER_SERVER_NAME`
 3. the system property `surf.polarpaper.server-name`
 

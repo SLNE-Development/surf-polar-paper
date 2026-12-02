@@ -1,13 +1,14 @@
 package dev.slne.surf.polarpaper.runtime.paper.commands
 
 import com.github.shynixn.mccoroutine.folia.scope
-import dev.jorel.commandapi.CommandAPI
 import dev.jorel.commandapi.CommandAPICommand
+import dev.jorel.commandapi.exceptions.WrapperCommandSyntaxException
 import dev.slne.surf.api.paper.command.executors.CoroutineScopeProvider
 import dev.slne.surf.polarpaper.api.world.SurfWorld
 import dev.slne.surf.polarpaper.core.client.ApiInstances
 import dev.slne.surf.polarpaper.core.client.SurfPolarPaperApiImpl
 import dev.slne.surf.polarpaper.runtime.paper.plugin
+import net.kyori.adventure.audience.Audience
 import org.bukkit.World
 
 const val WORLD_PERMISSION = "surf.polarpaper.runtime.command.world"
@@ -20,16 +21,17 @@ internal val commandScope: CoroutineScopeProvider = { plugin.scope }
  * and migrations.
  */
 internal fun ownerOrFail(
+    audience: Audience,
     gameModeIdentifier: String,
     ownerOf: (String) -> SurfPolarPaperApiImpl? = ApiInstances::ownerOf
 ): SurfPolarPaperApiImpl = ownerOf(gameModeIdentifier)
-    ?: throw CommandAPI.failWithString("No plugin owns game mode '$gameModeIdentifier'")
+    ?: throw WorldTexts.fail(audience, "polar-paper.world.no-owner", "mode" to gameModeIdentifier)
 
-/** The platform world of [world], or a command error with [message] when it is not loaded. */
-internal fun platformWorldOrFail(world: SurfWorld, message: String): World = try {
+/** The platform world of [world], or the command error [failure] when it is not loaded. */
+internal fun platformWorldOrFail(world: SurfWorld, failure: () -> WrapperCommandSyntaxException): World = try {
     world.bukkitWorld
 } catch (_: IllegalStateException) {
-    throw CommandAPI.failWithString(message)
+    throw failure()
 }
 
 fun buildWorldCommand(): CommandAPICommand = CommandAPICommand("sworld").apply {

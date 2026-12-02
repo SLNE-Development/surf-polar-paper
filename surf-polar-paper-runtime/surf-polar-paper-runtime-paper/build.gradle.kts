@@ -31,9 +31,10 @@ surfPaperPluginApi {
     serverDependencies {
         registerRequired("polarpaper")
 
-        // Optional: the server name for world locks comes from it, or from SURF_POLAR_PAPER_SERVER_NAME or the
-        // surf.polarpaper.server-name system property
-        registerSoft("surf-core-paper")
+        // Required: renders the texts of the world commands in each player's language (i18n/polar-paper) and gives
+        // the server name for world locks (SURF_POLAR_PAPER_SERVER_NAME and the surf.polarpaper.server-name system
+        // property are only the fallbacks)
+        registerRequired("surf-core-paper")
 
         // Only needed for DATABASE storage, which talks to the microservice through RabbitMQ
         registerSoft("surf-rabbitmq-paper")
@@ -56,7 +57,7 @@ dependencies {
 
     compileOnlyApi("live.minehub:polarpaper:2.3.1")
 
-    // Only touched through SurfCoreServerName, so the plugin works without surf-core-paper installed
+    // Provided at runtime by the required surf-core-paper plugin
     compileOnly(libs.surf.core.api.paper)
 
     compileOnly("com.nexomc:nexo:1.29.1")
@@ -64,6 +65,8 @@ dependencies {
     compileOnly("net.momirealms:craft-engine-bukkit:26.9.1")
 
     testImplementation("live.minehub:polarpaper:2.3.1")
+    // Checks the files in i18n/polar-paper (TranslationFilesTest)
+    testImplementation(libs.surf.core.i18n)
 }
 
 // surf-paper-api provides these at runtime. A second bundled copy (pulled in by the AWS SDK) breaks every class

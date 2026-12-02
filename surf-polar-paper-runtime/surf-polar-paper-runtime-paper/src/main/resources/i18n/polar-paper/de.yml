@@ -1,0 +1,20 @@
+# Texts of the /sworld admin commands. Command errors carry no colour: the client shows them in red.
+polar-paper.world.no-owner: 'Kein Plugin besitzt den Spielmodus ''{mode}''.'
+polar-paper.world.not-loaded: 'Die Welt mit der UUID ''{uuid}'' und dem Spielmodus ''{mode}'' ist nicht geladen.'
+
+polar-paper.world.create.success: '<success>Die Welt </success>{world}<success> wurde erfolgreich erstellt.</success>'
+polar-paper.world.create.failed: 'Die Welt für den Spielmodus ''{mode}'' konnte nicht erstellt werden: {reason}'
+polar-paper.world.create.not-loaded: 'Die Welt für den Spielmodus ''{mode}'' konnte nicht erstellt werden.'
+
+polar-paper.world.delete.success: '<success>Die Welt </success>{world}<success> wurde erfolgreich gelöscht.</success>'
+
+polar-paper.world.join.success: '<success>Du wurdest erfolgreich in die Welt </success>{world}<success> teleportiert.</success>'
+
+polar-paper.world.load.success: '<success>Die Welt </success>{world}<success> wurde erfolgreich geladen.</success>'
+polar-paper.world.load.failed: 'Die Welt mit der UUID ''{uuid}'' und dem Spielmodus ''{mode}'' konnte nicht geladen werden: {reason}'
+
+polar-paper.world.unload.success: '<success>Die Welt </success>{world}<success> wurde erfolgreich entladen.</success>'
+
+polar-paper.world.list.title: '<info>Weltenliste - {mode}</info>'
+polar-paper.world.list.join-button: '<var>[BETRETEN]</var>'
+polar-paper.world.list.storage-not-connected: 'Der Weltenspeicher ist nicht verbunden.'
