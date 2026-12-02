@@ -1,6 +1,6 @@
 package dev.slne.surf.polarpaper.runtime.paper
 
-import dev.slne.surf.core.api.common.SurfCoreApi
+import dev.slne.surf.core.api.SurfCoreApi
 import org.bukkit.Bukkit
 
 /**
