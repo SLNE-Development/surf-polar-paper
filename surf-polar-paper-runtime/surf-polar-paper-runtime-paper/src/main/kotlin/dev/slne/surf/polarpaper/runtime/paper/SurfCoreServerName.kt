@@ -4,8 +4,9 @@ import dev.slne.surf.core.api.SurfCoreApi
 import org.bukkit.Bukkit
 
 /**
- * The only class that touches SurfCore. It is kept apart so that no SurfCore class is loaded while the plugin is
- * missing: the JVM links [SurfCoreApi] lazily, when [read] first runs, which [lookup] only does for an installed plugin.
+ * Reads the server name from SurfCore. surf-core-paper is a required dependency, but the check is kept so that no
+ * SurfCore class is loaded where the plugin is missing (unit tests): the JVM links [SurfCoreApi] lazily, when [read]
+ * first runs, which [lookup] only does for an installed plugin.
  */
 internal object SurfCoreServerName {
     private const val PLUGIN_NAME = "surf-core-paper"

@@ -1,0 +1,20 @@
+# Texts of the /sworld admin commands. Command errors carry no colour: the client shows them in red.
+polar-paper.world.no-owner: 'No plugin owns game mode ''{mode}''.'
+polar-paper.world.not-loaded: 'World with UUID ''{uuid}'' and game mode ''{mode}'' is not loaded.'
+
+polar-paper.world.create.success: '<success>World </success>{world}<success> created successfully.</success>'
+polar-paper.world.create.failed: 'Failed to create world for game mode ''{mode}'': {reason}'
+polar-paper.world.create.not-loaded: 'Failed to create world for game mode ''{mode}''.'
+
+polar-paper.world.delete.success: '<success>World </success>{world}<success> deleted successfully.</success>'
+
+polar-paper.world.join.success: '<success>Teleported to world </success>{world}<success> successfully.</success>'
+
+polar-paper.world.load.success: '<success>World </success>{world}<success> loaded successfully.</success>'
+polar-paper.world.load.failed: 'Failed to load world with UUID ''{uuid}'' and game mode ''{mode}'': {reason}'
+
+polar-paper.world.unload.success: '<success>World </success>{world}<success> unloaded successfully.</success>'
+
+polar-paper.world.list.title: '<info>Worlds List - {mode}</info>'
+polar-paper.world.list.join-button: '<var>[JOIN]</var>'
+polar-paper.world.list.storage-not-connected: 'The world storage is not connected.'

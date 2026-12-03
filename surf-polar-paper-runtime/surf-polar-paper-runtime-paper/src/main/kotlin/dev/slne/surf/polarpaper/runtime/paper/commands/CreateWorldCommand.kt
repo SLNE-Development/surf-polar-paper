@@ -1,11 +1,9 @@
 package dev.slne.surf.polarpaper.runtime.paper.commands
 
-import dev.jorel.commandapi.CommandAPI
 import dev.jorel.commandapi.CommandAPICommand
 import dev.jorel.commandapi.kotlindsl.getValue
 import dev.jorel.commandapi.kotlindsl.stringArgument
 import dev.jorel.commandapi.kotlindsl.subcommand
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.command.executors.playerExecutorSuspend
 import dev.slne.surf.polarpaper.core.client.SurfPolarPaperApiImpl
 import kotlinx.coroutines.CancellationException
@@ -20,7 +18,7 @@ fun CommandAPICommand.createWorldCommand() = subcommand("create") {
     playerExecutorSuspend(commandScope) { player, arguments ->
         val gameModeIdentifier: String by arguments
 
-        createWorld(ownerOrFail(gameModeIdentifier), player, gameModeIdentifier)
+        createWorld(ownerOrFail(player, gameModeIdentifier), player, gameModeIdentifier)
     }
 }
 
@@ -34,16 +32,19 @@ internal suspend fun createWorld(
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
-        throw CommandAPI.failWithString("Failed to create world for game mode '$gameModeIdentifier': ${exception.message ?: exception::class.simpleName}")
+        throw WorldTexts.fail(
+            player,
+            "polar-paper.world.create.failed",
+            "mode" to gameModeIdentifier,
+            "reason" to (exception.message ?: exception::class.simpleName)
+        )
     }
 
-    val platformWorld = platformWorldOrFail(world, "Failed to create world for game mode '$gameModeIdentifier'.")
+    val platformWorld = platformWorldOrFail(world) {
+        WorldTexts.fail(player, "polar-paper.world.create.not-loaded", "mode" to gameModeIdentifier)
+    }
 
     player.teleportAsync(platformWorld.spawnLocation)
 
-    player.sendText {
-        success("World ")
-        append(world)
-        success(" created successfully.")
-    }
+    WorldTexts.send(player, "polar-paper.world.create.success", "world" to world.asComponent())
 }

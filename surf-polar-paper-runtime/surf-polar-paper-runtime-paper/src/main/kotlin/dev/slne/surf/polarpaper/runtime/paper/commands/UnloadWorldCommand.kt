@@ -1,12 +1,10 @@
 package dev.slne.surf.polarpaper.runtime.paper.commands
 
-import dev.jorel.commandapi.CommandAPI
 import dev.jorel.commandapi.CommandAPICommand
 import dev.jorel.commandapi.kotlindsl.getValue
 import dev.jorel.commandapi.kotlindsl.stringArgument
 import dev.jorel.commandapi.kotlindsl.subcommand
 import dev.jorel.commandapi.kotlindsl.uuidArgument
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.command.executors.playerExecutorSuspend
 import dev.slne.surf.polarpaper.core.client.SurfPolarPaperApiImpl
 import org.bukkit.entity.Player
@@ -22,7 +20,7 @@ fun CommandAPICommand.unloadWorldCommand() = subcommand("unload") {
         val gameModeIdentifier: String by arguments
         val worldUuid: UUID by arguments
 
-        unloadWorld(ownerOrFail(gameModeIdentifier), player, worldUuid, gameModeIdentifier)
+        unloadWorld(ownerOrFail(player, gameModeIdentifier), player, worldUuid, gameModeIdentifier)
     }
 }
 
@@ -33,13 +31,14 @@ internal suspend fun unloadWorld(
     gameModeIdentifier: String
 ) {
     val world = api.findWorld(worldUuid, gameModeIdentifier)
-        ?: throw CommandAPI.failWithString("World with UUID '$worldUuid' and game mode '$gameModeIdentifier' is not loaded.")
+        ?: throw WorldTexts.fail(
+            player,
+            "polar-paper.world.not-loaded",
+            "uuid" to worldUuid.toString(),
+            "mode" to gameModeIdentifier
+        )
 
     api.unloadWorld(world)
 
-    player.sendText {
-        success("World ")
-        append(world)
-        success(" unloaded successfully.")
-    }
+    WorldTexts.send(player, "polar-paper.world.unload.success", "world" to world.asComponent())
 }

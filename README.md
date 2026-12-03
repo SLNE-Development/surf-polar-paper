@@ -196,8 +196,9 @@ Download `surf-polar-paper-runtime-paper-<version>-all.jar` from the
 
 - [polarpaper](https://github.com/MinehubMC/polarpaper)
 - surf-api-paper-server
-- [surf-core-paper](https://github.com/SLNE-Development/surf-core/releases), optional: world locks are held under its
-  server name (see below for the fallback without it)
+- [surf-core-paper](https://github.com/SLNE-Development/surf-core/releases) 3.0.2 or newer, required: it renders the
+  texts of the `/sworld` commands in each player's language (namespace `polar-paper`), and world locks are held under
+  its server name
 - [CommandAPI](https://commandapi.jorel.dev)
 - [surf-rabbitmq-paper](https://github.com/SLNE-Development/surf-rabbitmq/releases), needed for database storage and
   world locking
@@ -206,8 +207,7 @@ Download `surf-polar-paper-runtime-paper-<version>-all.jar` from the
 
 The server name that world locks are held under is resolved in this order:
 
-1. `SurfCoreApi.getCurrentServerName()`, when the surf-core-paper plugin is installed (the plugin is a soft dependency
-   and none of its classes are loaded without it)
+1. `SurfCoreApi.getCurrentServerName()`, when the surf-core-paper plugin is installed
 2. the environment variable `SURF_POLAR_PAPER_SERVER_NAME`
 3. the system property `surf.polarpaper.server-name`
 
@@ -298,7 +298,9 @@ Requires Java 25. The microservice tests start PostgreSQL and Valkey with Testco
 ```
 
 The task builds the plugin jars, lays out `surf-polar-paper-integration-test/build/integration-server` (disk storage,
-world locking off, `SURF_POLAR_PAPER_SERVER_NAME=integration-test`, no surf-core-paper), downloads the pinned releases
+world locking off, `SURF_POLAR_PAPER_SERVER_NAME=integration-test`, and instead of the real surf-core-paper, which needs Redis, RabbitMQ and
+the surf-core microservice, the stub plugin `surf-polar-paper-integration-surf-core-stub` that provides the server name
+and the translation service), downloads the pinned releases
 of polarpaper, CommandAPI, LuckPerms, packetevents and CraftEngine and the surf-api-paper-server jar, and starts the
 server without a console. The scenarios run after startup and write `results.json` in
 `plugins/surf-polar-paper-integration-test/`. The server then stops with a modified world still loaded, and a second

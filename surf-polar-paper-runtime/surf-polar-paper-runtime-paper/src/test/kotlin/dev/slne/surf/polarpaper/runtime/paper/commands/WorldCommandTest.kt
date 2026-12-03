@@ -1,5 +1,6 @@
 package dev.slne.surf.polarpaper.runtime.paper.commands
 
+import dev.jorel.commandapi.CommandAPI
 import dev.jorel.commandapi.CommandAPIBukkit
 import dev.jorel.commandapi.exceptions.WrapperCommandSyntaxException
 import dev.slne.surf.polarpaper.api.settings.polarPaperSettings
@@ -18,11 +19,15 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import kotlinx.coroutines.test.runTest
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.TextComponent
 import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.util.*
@@ -42,7 +47,28 @@ class WorldCommandTest {
 
     private val surviving = polarPaperSettings { gameMode("survival") { version = 1 } }
 
-    /** Asserts the block fails the way CommandAPI.failWithString does, which players see as a command error. */
+    private val originalLanguage = WorldTexts.language
+    private val originalTranslator = WorldTexts.translator
+    private val originalFailure = WorldTexts.failure
+
+    /** surf-core and a CommandAPI server are not there in unit tests: texts render as `key(placeholder=value)`. */
+    @BeforeEach
+    fun fakeTexts() {
+        WorldTexts.language = { "en" }
+        WorldTexts.translator = { _, key, placeholders ->
+            Component.text("$key(${placeholders.joinToString(",") { (name, value) -> "$name=$value" }})")
+        }
+        WorldTexts.failure = { CommandAPI.failWithString((it as TextComponent).content()) }
+    }
+
+    @AfterEach
+    fun restoreTexts() {
+        WorldTexts.language = originalLanguage
+        WorldTexts.translator = originalTranslator
+        WorldTexts.failure = originalFailure
+    }
+
+    /** Asserts the block fails with a command error, which players see in red. */
     private fun assertCommandFails(block: suspend () -> Unit) = runTest {
         assertThrows<WrapperCommandSyntaxException> { block() }
     }
@@ -82,7 +108,7 @@ class WorldCommandTest {
             every { findWorld(uuid, "survival") } returns null
         }
 
-        assertSame(other, apiForJoin(uuid, "survival") { listOf(owner, other) })
+        assertSame(other, apiForJoin(player, uuid,"survival") { listOf(owner, other) })
     }
 
     @Test
@@ -92,8 +118,8 @@ class WorldCommandTest {
             every { findWorld(any(), any()) } returns null
         }
 
-        assertSame(owner, apiForJoin(uuid, "survival") { listOf(owner) })
-        assertThrows<WrapperCommandSyntaxException> { apiForJoin(uuid, "unowned") { listOf(owner) } }
+        assertSame(owner, apiForJoin(player, uuid,"survival") { listOf(owner) })
+        assertThrows<WrapperCommandSyntaxException> { apiForJoin(player, uuid,"unowned") { listOf(owner) } }
     }
 
     @Test
@@ -146,8 +172,8 @@ class WorldCommandTest {
             coEvery { listWorlds(any(), any()) } returns listOf(WorldInfo(uuid, "survival"))
         }
 
-        worldsToList("survival", showLoadedOnly = null, instances = listOf(owner))
-        worldsToList("survival", showLoadedOnly = true, instances = listOf(owner))
+        worldsToList(player, "survival", showLoadedOnly = null, instances = listOf(owner))
+        worldsToList(player, "survival", showLoadedOnly = true, instances = listOf(owner))
 
         coVerify(exactly = 1) { owner.listWorlds("survival", false) }
         coVerify(exactly = 1) { owner.listWorlds("survival", true) }
@@ -160,7 +186,7 @@ class WorldCommandTest {
         }
         val other = mockk<SurfPolarPaperApiImpl> { every { settings } returns surviving }
 
-        val worlds = worldsToList("legacy", showLoadedOnly = null, instances = listOf(other), storage = { storage })
+        val worlds = worldsToList(player, "legacy", showLoadedOnly = null, instances = listOf(other), storage = { storage })
 
         assertEquals(listOf(WorldInfo(uuid, "legacy")), worlds)
     }
@@ -173,7 +199,7 @@ class WorldCommandTest {
             every { loadedWorlds } returns ObjectOpenHashSet<SurfWorld>(listOf(legacy, world))
         }
 
-        val worlds = worldsToList("legacy", showLoadedOnly = true, instances = listOf(one), storage = { null })
+        val worlds = worldsToList(player, "legacy", showLoadedOnly = true, instances = listOf(one), storage = { null })
 
         assertEquals(listOf(WorldInfo(uuid, "legacy")), worlds)
     }
@@ -194,14 +220,14 @@ class WorldCommandTest {
 
     @Test
     fun `commands refuse game modes without an owner`() {
-        val exception = assertThrows<WrapperCommandSyntaxException> { ownerOrFail("skyblock") { null } }
+        val exception = assertThrows<WrapperCommandSyntaxException> { ownerOrFail(player, "skyblock") { null } }
 
-        assertEquals("No plugin owns game mode 'skyblock'", exception.message)
+        assertEquals("polar-paper.world.no-owner(mode=skyblock)", exception.message)
     }
 
     @Test
     fun `the owner of a game mode is used by the commands`() {
-        assertSame(api, ownerOrFail("skyblock") { api })
+        assertSame(api, ownerOrFail(player, "skyblock") { api })
     }
 
     @Test
