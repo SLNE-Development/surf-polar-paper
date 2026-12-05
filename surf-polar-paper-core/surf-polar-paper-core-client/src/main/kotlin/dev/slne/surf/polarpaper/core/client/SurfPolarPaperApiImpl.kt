@@ -8,6 +8,7 @@ import dev.slne.surf.polarpaper.api.migration.WorldMigration
 import dev.slne.surf.polarpaper.api.settings.GameModeSettings
 import dev.slne.surf.polarpaper.api.settings.PolarPaperSettings
 import dev.slne.surf.polarpaper.api.world.GameModeIdentifiers
+import dev.slne.surf.polarpaper.api.world.StoredWorld
 import dev.slne.surf.polarpaper.api.world.SurfWorld
 import dev.slne.surf.polarpaper.api.world.UnhandledWorldDataException
 import dev.slne.surf.polarpaper.api.world.WorldInfo
@@ -253,10 +254,75 @@ class SurfPolarPaperApiImpl internal constructor(
         }
     }
 
+    override suspend fun createTemporaryWorld(
+        gameModeIdentifier: String,
+        polarBytes: ByteArray,
+        worldVersion: Int?
+    ): SurfWorld {
+        requireOpen()
+        val gameMode = requireOwned(gameModeIdentifier)
+
+        val worldUuid = generateSequence { UUID.randomUUID() }
+            .first { worldCache.getIfPresent(WorldCacheKey(it, gameModeIdentifier)) == null }
+        val key = WorldCacheKey(worldUuid, gameModeIdentifier)
+
+        return mutexFor(key).withLock {
+            val templateVersion = worldVersion ?: gameMode.currentVersion
+            val world = SurfWorldImpl(
+                worldUuid,
+                gameModeIdentifier,
+                templateVersion,
+                this,
+                platformBridge,
+                temporary = true
+            )
+
+            // Nothing is locked or written: the world exists only on this server and only until it is unloaded
+            try {
+                val migrations = MigrationPlanner.plan(worldUuid, gameMode, templateVersion)
+
+                loadWorldPlatform(world, polarBytes, migrations)
+                world.version = gameMode.currentVersion
+            } catch (exception: Exception) {
+                discardFailedLoad(world, key, releaseLock = false)
+                throw exception
+            }
+
+            worldCache.put(key, world)
+            log.atInfo().log("Created temporary world $world")
+
+            world
+        }
+    }
+
+    override suspend fun readWorldBytes(
+        worldUuid: UUID,
+        gameModeIdentifier: String
+    ): ByteArray = readWorld(worldUuid, gameModeIdentifier).polarBytes
+
+    /**
+     * Reads storage without the lock or the mutex of the world: the providers replace a world as a whole, so a save
+     * that runs meanwhile is either fully in the result or not at all, and a long save does not hold the read up.
+     */
+    override suspend fun readWorld(
+        worldUuid: UUID,
+        gameModeIdentifier: String
+    ): StoredWorld = withStorageProvider { storageProvider ->
+        requireOpen()
+        requireOwned(gameModeIdentifier)
+
+        val storedBytes = storageProvider.loadWorldBytes(worldUuid, gameModeIdentifier)
+            ?: throw IllegalStateException("World with UUID $worldUuid and game mode $gameModeIdentifier does not exist")
+        val stored = WorldStorageCodec.decode(storedBytes)
+
+        StoredWorld(stored.worldBytes, stored.worldVersion)
+    }
+
     override suspend fun saveWorld(world: SurfWorld) {
         requireOpen()
         val impl = implOf(world)
         requireOwned(impl.gameModeIdentifier)
+        check(!impl.temporary) { "World $impl is temporary and cannot be saved" }
 
         // Serialized with unloads and deletes of the same world: a save that is in flight must not write after them
         mutexFor(impl.key()).withLock { saveLocked(impl, shutdown = false) }
@@ -268,6 +334,7 @@ class SurfPolarPaperApiImpl internal constructor(
         shutdown: Boolean
     ) = withStorageProvider { storageProvider ->
         requireOwned(impl.gameModeIdentifier)
+        check(!impl.temporary) { "World $impl is temporary and cannot be saved" }
 
         // Without the lock another server may have loaded and changed the world, saving would overwrite that
         check(worldLocks.isHeld(impl.key())) {
@@ -308,18 +375,38 @@ class SurfPolarPaperApiImpl internal constructor(
     private suspend fun unloadLocked(impl: SurfWorldImpl, saveChanges: Boolean) {
         val key = impl.key()
 
-        if (saveChanges) {
+        // A temporary world is always discarded
+        if (saveChanges && !impl.temporary) {
             saveLocked(impl, shutdown = false)
         }
 
         unloadWorldPlatform(impl)
         worldCache.invalidate(key)
-        releaseLock(key)
+        // A temporary world was never locked, and the lock of its uuid is none of its business
+        if (!impl.temporary) releaseLock(key)
 
         log.atInfo().log("Unloaded world $impl")
     }
 
-    override suspend fun deleteWorld(
+    override suspend fun deleteWorld(world: SurfWorld) {
+        // A temporary world has nothing in storage, deleting it only discards it
+        if (world.temporary) {
+            requireOpen()
+            requireOwned(world.gameModeIdentifier)
+            val impl = implOf(world)
+
+            mutexFor(impl.key()).withLock {
+                // Already unloaded, e.g. by a concurrent unload: there is nothing left to discard
+                if (worldCache.getIfPresent(impl.key()) !== impl) return@withLock
+                unloadLocked(impl, saveChanges = false)
+            }
+            return
+        }
+
+        deleteStoredWorld(world)
+    }
+
+    private suspend fun deleteStoredWorld(
         world: SurfWorld
     ) = withStorageProvider { storageProvider ->
         requireOpen()
@@ -370,15 +457,15 @@ class SurfPolarPaperApiImpl internal constructor(
     override suspend fun saveAllWorlds() {
         requireOpen()
         forEachLoadedWorld("save") { world ->
-            saveWorld(world)
+            if (!world.temporary) saveWorld(world)
         }
     }
 
     /**
      * Closes the instance while the server keeps running, e.g. when its plugin is disabled at runtime: saves every
      * world, unloads it and releases its lock, and frees the game modes. A world that Bukkit refuses to unload (players
-     * inside, a default world) stays saved, locked and loaded in the platform, with a warning. For a server stop use
-     * [closeForShutdown].
+     * inside, a default world) stays saved, locked and loaded in the platform, with a warning. Temporary worlds are
+     * only unloaded. For a server stop use [closeForShutdown].
      */
     override suspend fun close() {
         if (!closed.compareAndSet(false, true)) return
@@ -396,21 +483,22 @@ class SurfPolarPaperApiImpl internal constructor(
 
         mutexFor(key).withLock {
             // A world that cannot be saved stays loaded, unloading it would lose its changes
-            saveLocked(impl, shutdown = false)
+            if (!impl.temporary) saveLocked(impl, shutdown = false)
 
             try {
                 unloadWorldPlatform(impl)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                val state = if (impl.temporary) "loaded" else "saved, loaded and locked"
                 log.atWarning().withCause(exception).log(
-                    "Could not unload world $impl while closing the API of plugin ${plugin.name}: it stays saved, loaded and locked"
+                    "Could not unload world $impl while closing the API of plugin ${plugin.name}: it stays $state"
                 )
                 return@withLock
             }
 
             worldCache.invalidate(key)
-            releaseLock(key)
+            if (!impl.temporary) releaseLock(key)
         }
     }
 
@@ -419,14 +507,18 @@ class SurfPolarPaperApiImpl internal constructor(
      * queued behind that thread and never finish, so it is cancelled without waiting for it, and the saves only wait
      * a bounded time for each other. Worlds are only saved and never unloaded: Paper's world manager is already
      * closed at this point and worlds with players cannot be unloaded. Locks are released when the server
-     * disconnects.
+     * disconnects. Temporary worlds are neither saved nor unloaded, only forgotten: the server discards them as it
+     * stops.
      */
     suspend fun closeForShutdown() {
         if (!closed.compareAndSet(false, true)) return
 
         autosaveJob?.cancel()
         try {
-            forEachLoadedWorld("save") { world -> saveForShutdown(implOf(world)) }
+            forEachLoadedWorld("save") { world ->
+                val impl = implOf(world)
+                if (impl.temporary) worldCache.invalidate(impl.key()) else saveForShutdown(impl)
+            }
         } finally {
             ApiInstances.unregister(this)
         }

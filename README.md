@@ -60,6 +60,24 @@ default world) stays saved, loaded and locked, and loading it again from a new i
 `IllegalStateException`. When the server stops, worlds are only saved and never unloaded, because Paper has already
 closed its world manager. A closed instance rejects every further call with an `IllegalStateException`.
 
+### Temporary worlds
+
+A temporary world lives only in memory, e.g. one arena copy per match: it is not locked, never written to storage
+and skipped by the autosave. It gets a random uuid, so a template can be loaded any number of times at once.
+`readWorld` reads a stored world without loading or locking it (for a loaded world, its last save):
+
+```kotlin
+val arena = api.readWorld(arenaUuid, "duels") // or readWorldBytes(...) for the Polar bytes only
+val match = api.createTemporaryWorld("duels", arena.polarBytes, arena.worldVersion)
+check(match.temporary)
+
+match.unload() // always discarded, saveChanges is ignored
+```
+
+Pass the stored `worldVersion` so the migrations the template is missing run in memory; without it the template is
+taken to be at the current version. `saveWorld` throws for a temporary world, `deleteWorld` only unloads it, closing
+the instance unloads it without saving, and at server stop it is dropped.
+
 ### Data sections and handlers
 
 A world and each of its chunks hold keyed, typed data sections that are saved with the world. A `DataType` names a

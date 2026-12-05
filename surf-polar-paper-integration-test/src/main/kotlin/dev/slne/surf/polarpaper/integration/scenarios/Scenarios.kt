@@ -19,5 +19,6 @@ fun allScenarios(plugin: IntegrationTestPlugin): List<Scenario> = listOf(
     CraftEngineRoundTrip(),
     NexoRoundTrip(plugin),
     NexoToCraftEngineToNexo(),
-    InSessionUnloadReload(plugin)
+    InSessionUnloadReload(plugin),
+    TemporaryWorldCopies()
 )

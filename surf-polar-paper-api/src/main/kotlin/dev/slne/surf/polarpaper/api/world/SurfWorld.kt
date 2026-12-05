@@ -20,6 +20,12 @@ interface SurfWorld : ComponentLike {
     /** The API instance that owns this world. */
     val api: SurfPolarPaperApi
 
+    /**
+     * Whether the world only lives in memory, see [SurfPolarPaperApi.createTemporaryWorld]: it is never locked or
+     * saved, [save] throws and [unload] and [delete] discard it.
+     */
+    val temporary: Boolean
+
     /** @throws IllegalStateException if the world is not loaded */
     val bukkitWorld: World
 

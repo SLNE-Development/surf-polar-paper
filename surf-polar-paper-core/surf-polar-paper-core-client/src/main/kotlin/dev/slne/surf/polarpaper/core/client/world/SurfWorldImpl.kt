@@ -16,7 +16,8 @@ class SurfWorldImpl(
     override val gameModeIdentifier: String,
     version: Int,
     override val api: SurfPolarPaperApiImpl,
-    private val bridge: PlatformWorldBridge
+    private val bridge: PlatformWorldBridge,
+    override val temporary: Boolean = false
 ) : SurfWorld {
     override var version: Int = version
         internal set
@@ -40,7 +41,8 @@ class SurfWorldImpl(
 
     override fun asComponent(): Component = displayName
 
-    override fun toString() = "SurfWorld(uuid=$uuid, gameModeIdentifier='$gameModeIdentifier', version=$version)"
+    override fun toString() =
+        "SurfWorld(uuid=$uuid, gameModeIdentifier='$gameModeIdentifier', version=$version, temporary=$temporary)"
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
